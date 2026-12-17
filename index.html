@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketVault — Encrypted Tasks, Notes &amp; Passwords</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PocketVault" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M32 36v4m-10 6h20a4 4 0 004-4V30a4 4 0 00-4-4H22a4 4 0 00-4 4v12a4 4 0 004 4zm16-20v-4a6 6 0 10-12 0v4h12z' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- LOCK / SETUP SCREEN -->
+  <div id="lock-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-indigo-50/70 to-slate-100">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-lg border border-slate-200 p-6 sm:p-7 space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold text-slate-900">PocketVault</h1>
+        <p id="lock-subtitle" class="text-xs text-slate-500 max-w-xs">
+          Create a Master Password to encrypt your tasks, notes, and logins using AES-GCM.
+        </p>
+      </div>
+
+      <form id="lock-form" class="space-y-3.5">
+        <div>
+          <label for="master-pw-input" class="block text-xs font-semibold text-slate-700 mb-1">Master Password</label>
+          <input type="password" id="master-pw-input" required minlength="4" autocomplete="current-password"
+            placeholder="Enter master password (min 4 chars)"
+            class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div id="confirm-pw-wrap">
+          <label for="master-pw-confirm" class="block text-xs font-semibold text-slate-700 mb-1">Confirm Master Password</label>
+          <input type="password" id="master-pw-confirm" autocomplete="new-password"
+            placeholder="Re-enter master password"
+            class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <p id="lock-error" class="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 hidden"></p>
+
+        <button type="submit" id="lock-submit-btn"
+          class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+          Create &amp; Encrypt Vault
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+        <button type="button" id="lock-restore-btn"
+          class="font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+          Restore from backup file
+        </button>
+        <button type="button" id="lock-reset-btn"
+          class="font-medium text-slate-400 hover:text-rose-600 transition-colors hidden">
+          Reset vault
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL (Hidden while locked) -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base font-bold text-slate-900 leading-tight">PocketVault</h1>
+            <p class="text-xs text-emerald-600 font-medium flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Step 4 • Full Vault Edition
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="open-import-btn"
+            class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Import
+          </button>
+          <button type="button" id="open-backup-btn"
+            class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Backup
+          </button>
+          <button type="button" id="lock-now-btn" title="Lock Vault" aria-label="Lock Vault"
+            class="inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white border-b border-slate-200">
+      <div class="max-w-xl mx-auto px-4 flex gap-2" role="tablist">
+        <button type="button" id="tab-tasks" data-tab="tasks" role="tab" aria-selected="true"
+          class="tab-btn flex-1 py-3 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-1.5 transition-colors">
+          <span>Tasks</span>
+          <span id="badge-tasks" class="text-xs px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">0</span>
+        </button>
+        <button type="button" id="tab-notes" data-tab="notes" role="tab" aria-selected="false"
+          class="tab-btn flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition-colors">
+          <span>Notes</span>
+          <span id="badge-notes" class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+        <button type="button" id="tab-passwords" data-tab="passwords" role="tab" aria-selected="false"
+          class="tab-btn flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition-colors">
+          <span>Passwords</span>
+          <span id="badge-passwords" class="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-xl w-full mx-auto px-4 py-4 flex-1 space-y-4">
+
+      <!-- Search Bar -->
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+        </svg>
+        <input type="search" id="search-input" placeholder="Search tasks, notes, or logins..."
+          class="w-full text-sm pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-slate-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button type="button" id="clear-search-btn" aria-label="Clear search"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded-lg">
+          Clear
+        </button>
+      </div>
+
+      <!-- TASKS PANEL -->
+      <section id="panel-tasks" class="tab-panel active space-y-4">
+        <form id="task-form" class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex gap-2">
+          <input type="text" id="task-input" placeholder="Add a new task..." required
+            class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          <button type="submit"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shrink-0">
+            Add
+          </button>
+        </form>
+
+        <div id="tasks-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- NOTES PANEL -->
+      <section id="panel-notes" class="tab-panel space-y-4">
+        <form id="note-form" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <input type="text" id="note-title" placeholder="Note title" required
+            class="w-full text-sm font-medium px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <textarea id="note-body" rows="3" placeholder="Write your note..." required
+            class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-1.5" role="group" aria-label="Note color">
+              <button type="button" data-note-color="white" title="White" class="note-color-dot w-6 h-6 rounded-full bg-white border-2 border-indigo-600 ring-2 ring-indigo-200 transition-transform"></button>
+              <button type="button" data-note-color="yellow" title="Yellow" class="note-color-dot w-6 h-6 rounded-full bg-amber-200 border border-amber-300 hover:scale-110 transition-transform"></button>
+              <button type="button" data-note-color="green" title="Green" class="note-color-dot w-6 h-6 rounded-full bg-emerald-200 border border-emerald-300 hover:scale-110 transition-transform"></button>
+              <button type="button" data-note-color="blue" title="Blue" class="note-color-dot w-6 h-6 rounded-full bg-sky-200 border border-sky-300 hover:scale-110 transition-transform"></button>
+              <button type="button" data-note-color="purple" title="Purple" class="note-color-dot w-6 h-6 rounded-full bg-violet-200 border border-violet-300 hover:scale-110 transition-transform"></button>
+              <button type="button" data-note-color="pink" title="Pink" class="note-color-dot w-6 h-6 rounded-full bg-rose-200 border border-rose-300 hover:scale-110 transition-transform"></button>
+            </div>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors shrink-0">
+              Save Note
+            </button>
+          </div>
+        </form>
+
+        <!-- Color Filter Bar -->
+        <div id="note-color-filters" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button type="button" data-filter-color="all" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-600 text-white transition-colors">All</button>
+          <button type="button" data-filter-color="yellow" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200 transition-colors">Yellow</button>
+          <button type="button" data-filter-color="green" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-900 border border-emerald-200 hover:bg-emerald-200 transition-colors">Green</button>
+          <button type="button" data-filter-color="blue" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-medium bg-sky-100 text-sky-900 border border-sky-200 hover:bg-sky-200 transition-colors">Blue</button>
+          <button type="button" data-filter-color="purple" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-medium bg-violet-100 text-violet-900 border border-violet-200 hover:bg-violet-200 transition-colors">Purple</button>
+          <button type="button" data-filter-color="pink" class="color-filter-btn px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-900 border border-rose-200 hover:bg-rose-200 transition-colors">Pink</button>
+        </div>
+
+        <div id="notes-list" class="space-y-3"></div>
+      </section>
+
+      <!-- PASSWORDS PANEL -->
+      <section id="panel-passwords" class="tab-panel space-y-4">
+        <!-- Encryption Active Banner -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex gap-2.5 text-xs text-emerald-900">
+          <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <p><strong>Encrypted locally (AES-GCM):</strong> Your vault is scrambled with your Master Password before saving. Tap <strong>Backup</strong> to download an encrypted copy anytime.</p>
+        </div>
+
+        <form id="password-form" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+          <input type="text" id="pw-site" placeholder="Website or app (e.g., Example Mail)" required
+            class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" id="pw-user" placeholder="Username or email" required
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="flex gap-1.5">
+              <input type="password" id="pw-secret" placeholder="Password" required
+                class="flex-1 min-w-0 text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="button" id="generate-pw-btn" title="Generate strong password"
+                class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors shrink-0">
+                Generate
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+              <input type="checkbox" id="toggle-new-pw-vis" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              Show password
+            </label>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">
+              Save Login
+            </button>
+          </div>
+        </form>
+
+        <div id="passwords-list" class="space-y-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Import Modal (Copy & Paste from ColorNote) -->
+  <div id="import-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Import via Copy &amp; Paste</h2>
+          <p class="text-xs text-slate-500">Paste notes, checklists, or logins from ColorNote</p>
+        </div>
+        <button type="button" id="close-import-btn" aria-label="Close import dialog"
+          class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-2">1. Choose what you copied:</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-import-type="tasks"
+              class="import-type-btn py-2 px-2.5 text-xs font-semibold rounded-xl border border-indigo-600 bg-indigo-50 text-indigo-700 transition-colors">
+              Checklist &rarr; Tasks
+            </button>
+            <button type="button" data-import-type="notes"
+              class="import-type-btn py-2 px-2.5 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">
+              Text &rarr; Note(s)
+            </button>
+            <button type="button" data-import-type="passwords"
+              class="import-type-btn py-2 px-2.5 text-xs font-medium rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">
+              Logins &rarr; Vault
+            </button>
+          </div>
+        </div>
+
+        <p id="import-hint" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"></p>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="import-textarea" class="text-xs font-semibold text-slate-700">2. Paste your ColorNote text:</label>
+            <button type="button" id="paste-clipboard-btn"
+              class="text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded-lg hover:bg-indigo-50 transition-colors">
+              Paste from Clipboard
+            </button>
+          </div>
+          <textarea id="import-textarea" rows="6" placeholder="Long-press here and tap Paste (or press Ctrl+V)..."
+            class="w-full text-xs px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"></textarea>
+        </div>
+
+        <div id="import-preview" class="text-xs font-medium text-indigo-700 bg-indigo-50/70 border border-indigo-100 rounded-xl px-3 py-2 hidden"></div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" id="cancel-import-btn"
+          class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition-colors">
+          Cancel
+        </button>
+        <button type="button" id="confirm-import-btn" disabled
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white transition-colors">
+          Import Items
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Item Modal -->
+  <div id="edit-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="edit-modal-title" class="text-base font-bold text-slate-900">Edit Item</h2>
+        <button type="button" id="close-edit-btn" aria-label="Close edit dialog"
+          class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="edit-form" class="p-5 space-y-3">
+        <div id="edit-fields" class="space-y-3"></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="cancel-edit-btn"
+            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors">
+            Cancel
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Encrypted Backup & Google Drive Sync Modal -->
+  <div id="backup-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Google Drive Sync &amp; Backup</h2>
+          <p class="text-xs text-slate-500">Sync your encrypted vault across phones</p>
+        </div>
+        <button type="button" id="close-backup-btn" aria-label="Close backup dialog"
+          class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <!-- Google Drive Sync Section -->
+        <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-indigo-950">Google Drive Auto-Backup</h3>
+            <span id="drive-status-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">
+              Not connected
+            </span>
+          </div>
+          <p class="text-xs text-indigo-900/80">
+            Saves your AES-GCM encrypted vault to a private app folder in your Google Drive (<code class="bg-white/80 px-1 py-0.5 rounded">appDataFolder</code>).
+          </p>
+
+          <div class="space-y-1.5">
+            <label for="google-client-id-input" class="block text-[11px] font-semibold text-indigo-950">Google OAuth Client ID (one-time setup after hosting)</label>
+            <div class="flex gap-1.5">
+              <input type="text" id="google-client-id-input" placeholder="xxxxx.apps.googleusercontent.com"
+                class="flex-1 text-xs px-2.5 py-2 rounded-xl bg-white border border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="button" id="save-client-id-btn"
+                class="px-3 py-2 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors shrink-0">
+                Save
+              </button>
+            </div>
+          </div>
+
+          <div id="drive-restore-pw-wrap" class="hidden">
+            <input type="password" id="drive-restore-pw-input" placeholder="Master Password to decrypt Drive backup"
+              class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-indigo-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <p id="drive-message" class="text-xs text-indigo-900 bg-white/80 border border-indigo-100 rounded-xl px-3 py-2 hidden"></p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" id="drive-connect-btn"
+              class="py-2 px-2.5 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors">
+              Sign in Google
+            </button>
+            <button type="button" id="drive-backup-btn"
+              class="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
+              Backup Now
+            </button>
+            <button type="button" id="drive-restore-btn"
+              class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors">
+              Restore Drive
+            </button>
+          </div>
+          <p id="drive-last-sync" class="text-[11px] text-indigo-800/80 hidden"></p>
+        </div>
+
+        <!-- Manual Encrypted File Backup -->
+        <div id="backup-download-section" class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+          <h3 class="text-xs font-bold text-emerald-900">Offline Encrypted File Backup</h3>
+          <p class="text-xs text-emerald-800">Works immediately without any setup—downloads one scrambled <code class="bg-white/80 px-1 py-0.5 rounded">.pocketvault</code> file you can keep anywhere.</p>
+          <button type="button" id="download-backup-btn"
+            class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+            Download Encrypted File
+          </button>
+        </div>
+
+        <!-- Auto-Lock Security Timer -->
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-xs font-bold text-slate-900">Auto-Lock When Idle</h3>
+            <p class="text-[11px] text-slate-500">Automatically locks vault if left open</p>
+          </div>
+          <select id="autolock-select" aria-label="Auto-lock timer"
+            class="text-xs font-medium px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="1">1 min</option>
+            <option value="5" selected>5 min</option>
+            <option value="15">15 min</option>
+            <option value="0">Off</option>
+          </select>
+        </div>
+
+        <!-- Manual Encrypted File Restore -->
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-900">Restore from Encrypted File</h3>
+          <p class="text-xs text-slate-600">Select a <code class="bg-white px-1 py-0.5 rounded border border-slate-200">.pocketvault</code> file and enter its Master Password.</p>
+          <input type="file" id="restore-file-input" accept=".pocketvault,.json,application/json"
+            class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+          <input type="password" id="restore-pw-input" placeholder="Backup Master Password"
+            class="w-full text-xs px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p id="restore-error" class="text-xs text-rose-600 hidden"></p>
+          <button type="button" id="confirm-restore-btn"
+            class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
+            Decrypt &amp; Restore Vault
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200 p-5 space-y-4">
+      <h2 class="text-base font-bold text-slate-900">Reset this vault?</h2>
+      <p class="text-xs text-slate-600">This erases the encrypted vault saved in this browser so you can create a new Master Password. Make sure you have a backup first.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancel-reset-btn"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button type="button" id="confirm-reset-btn"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white">Erase &amp; Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+  </div>
+
+  <script>
+    // 1. CONSTANTS & STORAGE KEYS
+    const LEGACY_V1_KEY = 'pocketvault_v1_data';
+    const VAULT_V2_KEY = 'pocketvault_v2_encrypted';
+
+    const DEFAULT_DATA = {
+      tasks: [
+        { id: 't1', text: 'Try checking off or editing this sample task', done: false }
+      ],
+      notes: [
+        { id: 'n1', title: 'Welcome to PocketVault (Encrypted)', body: 'Everything here is now encrypted with your Master Password before saving.' }
+      ],
+      passwords: [
+        { id: 'p1', site: 'Example Demo Site', username: 'demo@example.com', password: 'TestPassword123!' }
+      ]
+    };
+
+    // 2. WEB CRYPTO ENGINE (PBKDF2 + AES-GCM 256-bit)
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    async function deriveKey(password, saltBytes) {
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 120000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayload(dataObj, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const plaintext = enc.encode(JSON.stringify(dataObj));
+      const cipherBuffer = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+      return {
+        version: 2,
+        updatedAt: new Date().toISOString(),
+        salt: bytesToBase64(salt),
+        iv: bytesToBase64(iv),
+        ciphertext: bytesToBase64(new Uint8Array(cipherBuffer))
+      };
+    }
+
+    async function decryptPayload(bundle, password) {
+      const salt = base64ToBytes(bundle.salt);
+      const iv = base64ToBytes(bundle.iv);
+      const ciphertext = base64ToBytes(bundle.ciphertext);
+      const key = await deriveKey(password, salt);
+      const plainBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+      const parsed = JSON.parse(dec.decode(plainBuffer));
+      if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.notes) || !Array.isArray(parsed.passwords)) {
+        throw new Error('Invalid vault format');
+      }
+      return parsed;
+    }
+
+    // 3. APP STATE
+    let state = null;
+    let activePassword = null;
+    let encryptedVaultCache = null;
+    let activeTab = 'tasks';
+    let searchQuery = '';
+    const revealedPasswords = new Set();
+    let toastTimer = null;
+    let editingTarget = null;
+
+    function getStoredEncryptedVault() {
+      if (encryptedVaultCache) return encryptedVaultCache;
+      try {
+        const raw = localStorage.getItem(VAULT_V2_KEY);
+        if (raw) {
+          encryptedVaultCache = JSON.parse(raw);
+          return encryptedVaultCache;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function getLegacyV1Data() {
+      try {
+        const raw = localStorage.getItem(LEGACY_V1_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.notes) && Array.isArray(parsed.passwords)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function saveData() {
+      if (!state || !activePassword) return;
+      try {
+        const bundle = await encryptPayload(state, activePassword);
+        encryptedVaultCache = bundle;
+        localStorage.setItem(VAULT_V2_KEY, JSON.stringify(bundle));
+      } catch (e) {
+        showToast('Could not save locally (in-memory only)');
+      }
+    }
+
+    // 4. HELPERS
+    function uid(prefix) {
+      return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(label + ' copied');
+        }).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const el = document.createElement('textarea');
+      el.value = text;
+      el.style.position = 'fixed';
+      el.style.opacity = '0';
+      document.body.appendChild(el);
+      el.select();
+      try {
+        document.execCommand('copy');
+        showToast(label + ' copied');
+      } catch (e) {
+        showToast('Could not copy');
+      }
+      document.body.removeChild(el);
+    }
+
+    // 5. LOCK / UNLOCK FLOW
+    const lockScreen = document.getElementById('lock-screen');
+    const appShell = document.getElementById('app-shell');
+    const lockSubtitle = document.getElementById('lock-subtitle');
+    const lockSubmitBtn = document.getElementById('lock-submit-btn');
+    const confirmPwWrap = document.getElementById('confirm-pw-wrap');
+    const masterPwInput = document.getElementById('master-pw-input');
+    const masterPwConfirm = document.getElementById('master-pw-confirm');
+    const lockError = document.getElementById('lock-error');
+    const lockResetBtn = document.getElementById('lock-reset-btn');
+
+    function showLockScreen() {
+      state = null;
+      activePassword = null;
+      revealedPasswords.clear();
+      appShell.classList.add('hidden');
+      lockScreen.classList.remove('hidden');
+      masterPwInput.value = '';
+      masterPwConfirm.value = '';
+      lockError.classList.add('hidden');
+
+      const hasVault = Boolean(getStoredEncryptedVault());
+      if (hasVault) {
+        lockSubtitle.textContent = 'Enter your Master Password to decrypt and unlock your vault.';
+        lockSubmitBtn.textContent = 'Unlock Vault';
+        confirmPwWrap.classList.add('hidden');
+        masterPwConfirm.required = false;
+        lockResetBtn.classList.remove('hidden');
+      } else {
+        const hasLegacy = Boolean(getLegacyV1Data());
+        lockSubtitle.textContent = hasLegacy
+          ? 'Create a Master Password to encrypt your existing Step 1 items with AES-GCM.'
+          : 'Create a Master Password to encrypt your tasks, notes, and logins with AES-GCM.';
+        lockSubmitBtn.textContent = 'Create & Encrypt Vault';
+        confirmPwWrap.classList.remove('hidden');
+        masterPwConfirm.required = true;
+        lockResetBtn.classList.add('hidden');
+      }
+      masterPwInput.focus();
+    }
+
+    function unlockUI() {
+      lockScreen.classList.add('hidden');
+      appShell.classList.remove('hidden');
+      renderAll();
+      if (typeof resetAutoLockTimer === 'function') resetAutoLockTimer();
+    }
+
+    document.getElementById('lock-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      lockError.classList.add('hidden');
+      const pw = masterPwInput.value;
+      const existingVault = getStoredEncryptedVault();
+
+      if (!window.crypto || !window.crypto.subtle) {
+        lockError.textContent = 'Web Crypto encryption requires a secure (HTTPS) browser context.';
+        lockError.classList.remove('hidden');
+        return;
+      }
+
+      if (existingVault) {
+        try {
+          lockSubmitBtn.disabled = true;
+          lockSubmitBtn.textContent = 'Decrypting...';
+          state = await decryptPayload(existingVault, pw);
+          activePassword = pw;
+          unlockUI();
+          showToast('Vault unlocked');
+        } catch (err) {
+          lockError.textContent = 'Incorrect Master Password. Please try again.';
+          lockError.classList.remove('hidden');
+        } finally {
+          lockSubmitBtn.disabled = false;
+          lockSubmitBtn.textContent = 'Unlock Vault';
+        }
+      } else {
+        if (pw.length < 4) {
+          lockError.textContent = 'Please use at least 4 characters.';
+          lockError.classList.remove('hidden');
+          return;
+        }
+        if (pw !== masterPwConfirm.value) {
+          lockError.textContent = 'Passwords do not match.';
+          lockError.classList.remove('hidden');
+          return;
+        }
+        try {
+          lockSubmitBtn.disabled = true;
+          lockSubmitBtn.textContent = 'Encrypting...';
+          const legacy = getLegacyV1Data();
+          state = legacy ? legacy : JSON.parse(JSON.stringify(DEFAULT_DATA));
+          activePassword = pw;
+          await saveData();
+          try { localStorage.removeItem(LEGACY_V1_KEY); } catch (err) {}
+          unlockUI();
+          showToast(legacy ? 'Step 1 data encrypted & unlocked' : 'Encrypted vault created');
+        } catch (err) {
+          lockError.textContent = 'Could not encrypt vault. Please try again.';
+          lockError.classList.remove('hidden');
+        } finally {
+          lockSubmitBtn.disabled = false;
+          lockSubmitBtn.textContent = 'Create & Encrypt Vault';
+        }
+      }
+    });
+
+    document.getElementById('lock-now-btn').addEventListener('click', () => {
+      showLockScreen();
+      showToast('Vault locked');
+    });
+
+    // Reset Vault Modal
+    const resetModal = document.getElementById('reset-modal');
+    lockResetBtn.addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+      encryptedVaultCache = null;
+      try { localStorage.removeItem(VAULT_V2_KEY); } catch (e) {}
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+      showLockScreen();
+      showToast('Vault reset');
+    });
+
+    // 6. TAB SWITCHING & SEARCH
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isSelected = btn.dataset.tab === tabName;
+        btn.setAttribute('aria-selected', String(isSelected));
+        btn.classList.toggle('border-indigo-600', isSelected);
+        btn.classList.toggle('text-indigo-600', isSelected);
+        btn.classList.toggle('font-semibold', isSelected);
+        btn.classList.toggle('border-transparent', !isSelected);
+        btn.classList.toggle('text-slate-500', !isSelected);
+        btn.classList.toggle('font-medium', !isSelected);
+      });
+
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'panel-' + tabName);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value.trim().toLowerCase();
+      clearSearchBtn.classList.toggle('hidden', !searchQuery);
+      renderAll();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      searchQuery = '';
+      clearSearchBtn.classList.add('hidden');
+      renderAll();
+      searchInput.focus();
+    });
+
+    // 7. RENDERING
+    function renderBadges() {
+      const openTasks = state.tasks.filter(t => !t.done).length;
+      document.getElementById('badge-tasks').textContent = openTasks;
+      document.getElementById('badge-notes').textContent = state.notes.length;
+      document.getElementById('badge-passwords').textContent = state.passwords.length;
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('tasks-list');
+      const filtered = searchQuery
+        ? state.tasks.filter(t => t.text.toLowerCase().includes(searchQuery))
+        : state.tasks;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">${searchQuery ? 'No matching tasks found.' : 'No tasks yet. Add one above!'}</p>`;
+        return;
+      }
+      container.innerHTML = filtered.map(task => `
+        <div class="bg-white px-3.5 py-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <input type="checkbox" data-action="toggle-task" data-id="${escapeHtml(task.id)}" ${task.done ? 'checked' : ''}
+            class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+          <span class="flex-1 text-sm ${task.done ? 'line-through text-slate-400' : 'text-slate-800'} break-words">
+            ${escapeHtml(task.text)}
+          </span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="edit-task" data-id="${escapeHtml(task.id)}"
+              class="text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors">
+              Edit
+            </button>
+            <button type="button" data-action="delete-task" data-id="${escapeHtml(task.id)}" aria-label="Delete task"
+              class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
+              Delete
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    const NOTE_COLORS = {
+      white: 'bg-white border-slate-200',
+      yellow: 'bg-amber-50 border-amber-200',
+      green: 'bg-emerald-50 border-emerald-200',
+      blue: 'bg-sky-50 border-sky-200',
+      purple: 'bg-violet-50 border-violet-200',
+      pink: 'bg-rose-50 border-rose-200'
+    };
+
+    let selectedNoteColor = 'white';
+    let activeNoteColorFilter = 'all';
+
+    function renderNotes() {
+      const container = document.getElementById('notes-list');
+      let filtered = state.notes;
+      if (activeNoteColorFilter !== 'all') {
+        filtered = filtered.filter(n => (n.color || 'white') === activeNoteColorFilter);
+      }
+      if (searchQuery) {
+        filtered = filtered.filter(n => n.title.toLowerCase().includes(searchQuery) || n.body.toLowerCase().includes(searchQuery));
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">${(searchQuery || activeNoteColorFilter !== 'all') ? 'No matching notes found.' : 'No notes yet. Jot something down above!'}</p>`;
+        return;
+      }
+      container.innerHTML = filtered.map(note => {
+        const colorCls = NOTE_COLORS[note.color] || NOTE_COLORS.white;
+        return `
+        <article class="${colorCls} p-4 rounded-2xl border shadow-sm space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-900 break-words">${escapeHtml(note.title)}</h3>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-action="edit-note" data-id="${escapeHtml(note.id)}"
+                class="text-xs text-slate-600 hover:text-indigo-700 px-2 py-1 rounded-lg hover:bg-white/70 transition-colors">
+                Edit
+              </button>
+              <button type="button" data-action="delete-note" data-id="${escapeHtml(note.id)}" aria-label="Delete note"
+                class="text-xs text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-white/70 transition-colors">
+                Delete
+              </button>
+            </div>
+          </div>
+          <p class="text-sm text-slate-700 whitespace-pre-wrap break-words">${escapeHtml(note.body)}</p>
+        </article>
+      `;
+      }).join('');
+    }
+
+    function renderPasswords() {
+      const container = document.getElementById('passwords-list');
+      const filtered = searchQuery
+        ? state.passwords.filter(p => p.site.toLowerCase().includes(searchQuery) || p.username.toLowerCase().includes(searchQuery))
+        : state.passwords;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">${searchQuery ? 'No matching logins found.' : 'No logins saved yet.'}</p>`;
+        return;
+      }
+      container.innerHTML = filtered.map(item => {
+        const isShown = revealedPasswords.has(item.id);
+        return `
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.site)}</h3>
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(item.username)}</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="edit-password" data-id="${escapeHtml(item.id)}"
+                  class="text-xs text-slate-500 hover:text-indigo-600 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors">
+                  Edit
+                </button>
+                <button type="button" data-action="delete-password" data-id="${escapeHtml(item.id)}" aria-label="Delete login"
+                  class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition-colors">
+                  Delete
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+              <code class="text-xs text-slate-800 truncate">${isShown ? escapeHtml(item.password) : '••••••••••••'}</code>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="toggle-pw" data-id="${escapeHtml(item.id)}"
+                  class="text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded-lg hover:bg-indigo-50 transition-colors">
+                  ${isShown ? 'Hide' : 'Show'}
+                </button>
+                <button type="button" data-action="copy-pw" data-id="${escapeHtml(item.id)}"
+                  class="text-xs font-medium text-slate-700 hover:text-slate-900 px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 transition-colors">
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      if (!state) return;
+      renderBadges();
+      renderTasks();
+      renderNotes();
+      renderPasswords();
+    }
+
+    // 8. FORM HANDLERS
+    document.getElementById('task-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('task-input');
+      const text = input.value.trim();
+      if (!text) return;
+      state.tasks.unshift({ id: uid('t'), text, done: false });
+      input.value = '';
+      renderAll();
+      await saveData();
+      showToast('Task added & encrypted');
+    });
+
+    document.getElementById('note-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const titleInput = document.getElementById('note-title');
+      const bodyInput = document.getElementById('note-body');
+      const title = titleInput.value.trim();
+      const body = bodyInput.value.trim();
+      if (!title || !body) return;
+      state.notes.unshift({ id: uid('n'), title, body, color: selectedNoteColor });
+      titleInput.value = '';
+      bodyInput.value = '';
+      renderAll();
+      await saveData();
+      showToast('Note saved & encrypted');
+    });
+
+    document.getElementById('password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const siteInput = document.getElementById('pw-site');
+      const userInput = document.getElementById('pw-user');
+      const secretInput = document.getElementById('pw-secret');
+      const site = siteInput.value.trim();
+      const username = userInput.value.trim();
+      const password = secretInput.value;
+      if (!site || !username || !password) return;
+      state.passwords.unshift({ id: uid('p'), site, username, password });
+      siteInput.value = '';
+      userInput.value = '';
+      secretInput.value = '';
+      renderAll();
+      await saveData();
+      showToast('Login saved & encrypted');
+    });
+
+    // 9. EDIT MODAL
+    const editModal = document.getElementById('edit-modal');
+    const editModalTitle = document.getElementById('edit-modal-title');
+    const editFields = document.getElementById('edit-fields');
+
+    function openEditModal(type, id) {
+      editingTarget = { type, id };
+      if (type === 'task') {
+        const item = state.tasks.find(t => t.id === id);
+        if (!item) return;
+        editModalTitle.textContent = 'Edit Task';
+        editFields.innerHTML = `
+          <div>
+            <label for="edit-task-text" class="block text-xs font-semibold text-slate-700 mb-1">Task</label>
+            <input type="text" id="edit-task-text" required value="${escapeHtml(item.text)}"
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>`;
+      } else if (type === 'note') {
+        const item = state.notes.find(n => n.id === id);
+        if (!item) return;
+        editModalTitle.textContent = 'Edit Note';
+        editFields.innerHTML = `
+          <div>
+            <label for="edit-note-title" class="block text-xs font-semibold text-slate-700 mb-1">Title</label>
+            <input type="text" id="edit-note-title" required value="${escapeHtml(item.title)}"
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="edit-note-body" class="block text-xs font-semibold text-slate-700 mb-1">Note</label>
+            <textarea id="edit-note-body" rows="4" required
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(item.body)}</textarea>
+          </div>
+          <div>
+            <label for="edit-note-color" class="block text-xs font-semibold text-slate-700 mb-1">Color Tag</label>
+            <select id="edit-note-color" class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="white" ${(item.color || 'white') === 'white' ? 'selected' : ''}>White</option>
+              <option value="yellow" ${item.color === 'yellow' ? 'selected' : ''}>Yellow</option>
+              <option value="green" ${item.color === 'green' ? 'selected' : ''}>Green</option>
+              <option value="blue" ${item.color === 'blue' ? 'selected' : ''}>Blue</option>
+              <option value="purple" ${item.color === 'purple' ? 'selected' : ''}>Purple</option>
+              <option value="pink" ${item.color === 'pink' ? 'selected' : ''}>Pink</option>
+            </select>
+          </div>`;
+      } else if (type === 'password') {
+        const item = state.passwords.find(p => p.id === id);
+        if (!item) return;
+        editModalTitle.textContent = 'Edit Login';
+        editFields.innerHTML = `
+          <div>
+            <label for="edit-pw-site" class="block text-xs font-semibold text-slate-700 mb-1">Website / App</label>
+            <input type="text" id="edit-pw-site" required value="${escapeHtml(item.site)}"
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="edit-pw-user" class="block text-xs font-semibold text-slate-700 mb-1">Username / Email</label>
+            <input type="text" id="edit-pw-user" required value="${escapeHtml(item.username)}"
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="edit-pw-secret" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input type="text" id="edit-pw-secret" required value="${escapeHtml(item.password)}"
+              class="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono" />
+          </div>`;
+      }
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      editingTarget = null;
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-edit-btn').addEventListener('click', closeEditModal);
+    document.getElementById('cancel-edit-btn').addEventListener('click', closeEditModal);
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    document.getElementById('edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editingTarget) return;
+      const { type, id } = editingTarget;
+      if (type === 'task') {
+        const item = state.tasks.find(t => t.id === id);
+        const val = document.getElementById('edit-task-text').value.trim();
+        if (item && val) item.text = val;
+      } else if (type === 'note') {
+        const item = state.notes.find(n => n.id === id);
+        const title = document.getElementById('edit-note-title').value.trim();
+        const body = document.getElementById('edit-note-body').value.trim();
+        const colorEl = document.getElementById('edit-note-color');
+        if (item && title && body) {
+          item.title = title;
+          item.body = body;
+          if (colorEl) item.color = colorEl.value;
+        }
+      } else if (type === 'password') {
+        const item = state.passwords.find(p => p.id === id);
+        const site = document.getElementById('edit-pw-site').value.trim();
+        const username = document.getElementById('edit-pw-user').value.trim();
+        const password = document.getElementById('edit-pw-secret').value;
+        if (item && site && username && password) {
+          item.site = site;
+          item.username = username;
+          item.password = password;
+        }
+      }
+      closeEditModal();
+      renderAll();
+      await saveData();
+      showToast('Changes saved');
+    });
+
+    // 10. ITEM ACTIONS (Event Delegation)
+    document.getElementById('tasks-list').addEventListener('click', async (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const id = target.dataset.id;
+      if (target.dataset.action === 'toggle-task') {
+        const task = state.tasks.find(t => t.id === id);
+        if (task) {
+          task.done = !task.done;
+          renderAll();
+          await saveData();
+        }
+      } else if (target.dataset.action === 'edit-task') {
+        openEditModal('task', id);
+      } else if (target.dataset.action === 'delete-task') {
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        renderAll();
+        await saveData();
+        showToast('Task deleted');
+      }
+    });
+
+    document.getElementById('notes-list').addEventListener('click', async (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const id = target.dataset.id;
+      if (target.dataset.action === 'edit-note') {
+        openEditModal('note', id);
+      } else if (target.dataset.action === 'delete-note') {
+        state.notes = state.notes.filter(n => n.id !== id);
+        renderAll();
+        await saveData();
+        showToast('Note deleted');
+      }
+    });
+
+    document.getElementById('passwords-list').addEventListener('click', async (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const id = target.dataset.id;
+      const item = state.passwords.find(p => p.id === id);
+      if (!item) return;
+
+      if (target.dataset.action === 'toggle-pw') {
+        if (revealedPasswords.has(id)) {
+          revealedPasswords.delete(id);
+        } else {
+          revealedPasswords.add(id);
+        }
+        renderPasswords();
+      } else if (target.dataset.action === 'copy-pw') {
+        copyText(item.password, 'Password');
+      } else if (target.dataset.action === 'edit-password') {
+        openEditModal('password', id);
+      } else if (target.dataset.action === 'delete-password') {
+        revealedPasswords.delete(id);
+        state.passwords = state.passwords.filter(p => p.id !== id);
+        renderAll();
+        await saveData();
+        showToast('Login deleted');
+      }
+    });
+
+    // 11. COPY & PASTE IMPORT (ColorNote Friendly)
+    let importType = 'tasks';
+
+    const IMPORT_HINTS = {
+      tasks: 'Paste a ColorNote checklist (one item per line). Prefixes like [ ], [v], [x], -, or • are cleaned automatically, and [v]/[x] items import as completed.',
+      notes: 'Paste your ColorNote text. The first line becomes the title and the rest becomes the note body. Separate multiple notes with --- on its own line.',
+      passwords: 'Paste one login per line separated by | or commas, e.g. "Gmail | you@gmail.com | mypass123". Everything is encrypted automatically on import.'
+    };
+
+    const importModal = document.getElementById('import-modal');
+    const importTextarea = document.getElementById('import-textarea');
+    const importHint = document.getElementById('import-hint');
+    const importPreview = document.getElementById('import-preview');
+    const confirmImportBtn = document.getElementById('confirm-import-btn');
+
+    function parseImportText(raw, type) {
+      const text = raw.replace(/\r\n/g, '\n').trim();
+      if (!text) return [];
+
+      if (type === 'tasks') {
+        return text
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean)
+          .map(line => {
+            const doneMatch = /^\[\s*[vxX✓✔]\s*\]\s*/.test(line);
+            const cleaned = line
+              .replace(/^\[\s*[vxX✓✔ ]?\s*\]\s*/, '')
+              .replace(/^[-•*▪︎▪]\s+/, '')
+              .trim();
+            return cleaned ? { id: uid('t'), text: cleaned, done: doneMatch } : null;
+          })
+          .filter(Boolean);
+      }
+
+      if (type === 'notes') {
+        const blocks = text.split(/\n\s*---\s*\n/).map(b => b.trim()).filter(Boolean);
+        return blocks.map(block => {
+          const lines = block.split('\n');
+          if (lines.length === 1) {
+            return { id: uid('n'), title: 'Imported Note', body: lines[0].trim() };
+          }
+          const title = lines[0].trim() || 'Imported Note';
+          const body = lines.slice(1).join('\n').trim() || title;
+          return { id: uid('n'), title, body };
+        });
+      }
+
+      if (type === 'passwords') {
+        return text
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean)
+          .map(line => {
+            const sep = line.includes('|') ? '|' : (line.includes('\t') ? '\t' : ',');
+            const parts = line.split(sep).map(p => p.trim());
+            if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+              return { id: uid('p'), site: parts[0], username: parts[1], password: parts.slice(2).join(' ') };
+            }
+            return null;
+          })
+          .filter(Boolean);
+      }
+      return [];
+    }
+
+    function updateImportPreview() {
+      const items = parseImportText(importTextarea.value, importType);
+      if (items.length > 0) {
+        const label = importType === 'tasks' ? 'task' : (importType === 'notes' ? 'note' : 'login');
+        importPreview.textContent = 'Ready to import ' + items.length + ' ' + label + (items.length === 1 ? '' : 's') + '.';
+        importPreview.classList.remove('hidden');
+        confirmImportBtn.disabled = false;
+      } else {
+        importPreview.classList.add('hidden');
+        confirmImportBtn.disabled = true;
+      }
+    }
+
+    function setImportType(type) {
+      importType = type;
+      document.querySelectorAll('.import-type-btn').forEach(btn => {
+        const active = btn.dataset.importType === type;
+        btn.classList.toggle('border-indigo-600', active);
+        btn.classList.toggle('bg-indigo-50', active);
+        btn.classList.toggle('text-indigo-700', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('border-slate-200', !active);
+        btn.classList.toggle('bg-white', !active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('font-medium', !active);
+      });
+      importHint.textContent = IMPORT_HINTS[type];
+      updateImportPreview();
+    }
+
+    function openImportModal() {
+      setImportType(activeTab);
+      importTextarea.value = '';
+      updateImportPreview();
+      importModal.classList.remove('hidden');
+      importModal.classList.add('flex');
+      importTextarea.focus();
+    }
+
+    function closeImportModal() {
+      importModal.classList.add('hidden');
+      importModal.classList.remove('flex');
+    }
+
+    document.getElementById('open-import-btn').addEventListener('click', openImportModal);
+    document.getElementById('close-import-btn').addEventListener('click', closeImportModal);
+    document.getElementById('cancel-import-btn').addEventListener('click', closeImportModal);
+    importModal.addEventListener('click', (e) => {
+      if (e.target === importModal) closeImportModal();
+    });
+
+    document.querySelectorAll('.import-type-btn').forEach(btn => {
+      btn.addEventListener('click', () => setImportType(btn.dataset.importType));
+    });
+
+    importTextarea.addEventListener('input', updateImportPreview);
+
+    document.getElementById('paste-clipboard-btn').addEventListener('click', () => {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(clipText => {
+          if (clipText) {
+            importTextarea.value = clipText;
+            updateImportPreview();
+            showToast('Pasted from clipboard');
+          } else {
+            showToast('Clipboard is empty');
+          }
+        }).catch(() => {
+          importTextarea.focus();
+          showToast('Tap inside the box and press Paste');
+        });
+      } else {
+        importTextarea.focus();
+        showToast('Tap inside the box and press Paste');
+      }
+    });
+
+    confirmImportBtn.addEventListener('click', async () => {
+      const items = parseImportText(importTextarea.value, importType);
+      if (items.length === 0) return;
+
+      if (importType === 'tasks') {
+        state.tasks = [...items, ...state.tasks];
+      } else if (importType === 'notes') {
+        state.notes = [...items, ...state.notes];
+      } else if (importType === 'passwords') {
+        state.passwords = [...items, ...state.passwords];
+      }
+
+      switchTab(importType);
+      renderAll();
+      await saveData();
+      closeImportModal();
+      const label = importType === 'tasks' ? 'task' : (importType === 'notes' ? 'note' : 'login');
+      showToast('Imported & encrypted ' + items.length + ' ' + label + (items.length === 1 ? '' : 's'));
+    });
+
+    // 12. ENCRYPTED BACKUP & RESTORE MODAL
+    const backupModal = document.getElementById('backup-modal');
+    const backupDownloadSection = document.getElementById('backup-download-section');
+    const restoreFileInput = document.getElementById('restore-file-input');
+    const restorePwInput = document.getElementById('restore-pw-input');
+    const restoreError = document.getElementById('restore-error');
+
+    function openBackupModal(restoreOnly) {
+      backupDownloadSection.classList.toggle('hidden', Boolean(restoreOnly));
+      document.getElementById('drive-backup-btn').classList.toggle('hidden', Boolean(restoreOnly));
+      document.getElementById('drive-restore-pw-wrap').classList.toggle('hidden', !Boolean(restoreOnly));
+      restoreFileInput.value = '';
+      restorePwInput.value = '';
+      document.getElementById('drive-restore-pw-input').value = '';
+      restoreError.classList.add('hidden');
+      document.getElementById('drive-message').classList.add('hidden');
+      loadDriveSettingsUI();
+      backupModal.classList.remove('hidden');
+      backupModal.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      backupModal.classList.add('hidden');
+      backupModal.classList.remove('flex');
+    }
+
+    document.getElementById('open-backup-btn').addEventListener('click', () => openBackupModal(false));
+    document.getElementById('lock-restore-btn').addEventListener('click', () => openBackupModal(true));
+    document.getElementById('close-backup-btn').addEventListener('click', closeBackupModal);
+    backupModal.addEventListener('click', (e) => {
+      if (e.target === backupModal) closeBackupModal();
+    });
+
+    document.getElementById('download-backup-btn').addEventListener('click', async () => {
+      if (!state || !activePassword) return;
+      try {
+        const bundle = await encryptPayload(state, activePassword);
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = 'pocketvault-backup-' + dateStamp + '.pocketvault';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Encrypted backup downloaded');
+      } catch (e) {
+        showToast('Backup download failed');
+      }
+    });
+
+    document.getElementById('confirm-restore-btn').addEventListener('click', async () => {
+      restoreError.classList.add('hidden');
+      const file = restoreFileInput.files && restoreFileInput.files[0];
+      const pw = restorePwInput.value;
+
+      if (!file) {
+        restoreError.textContent = 'Please select a .pocketvault backup file first.';
+        restoreError.classList.remove('hidden');
+        return;
+      }
+      if (!pw) {
+        restoreError.textContent = 'Please enter the Master Password for this backup.';
+        restoreError.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const text = await file.text();
+        const bundle = JSON.parse(text);
+        const restored = await decryptPayload(bundle, pw);
+        state = restored;
+        activePassword = pw;
+        await saveData();
+        closeBackupModal();
+        unlockUI();
+        showToast('Vault restored successfully');
+      } catch (err) {
+        restoreError.textContent = 'Could not decrypt backup. Check the file and Master Password.';
+        restoreError.classList.remove('hidden');
+      }
+    });
+
+    // 13. GOOGLE DRIVE SYNC (appDataFolder via Google Identity Services)
+    const DRIVE_CLIENT_KEY = 'pocketvault_google_client_id';
+    const DRIVE_SYNC_TIME_KEY = 'pocketvault_last_drive_sync';
+    const DRIVE_BACKUP_FILENAME = 'pocketvault-backup.enc';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+    let googleAccessToken = null;
+    let googleTokenClient = null;
+
+    const clientIdInput = document.getElementById('google-client-id-input');
+    const driveStatusBadge = document.getElementById('drive-status-badge');
+    const driveMessage = document.getElementById('drive-message');
+    const driveLastSync = document.getElementById('drive-last-sync');
+    const driveRestorePwInput = document.getElementById('drive-restore-pw-input');
+
+    function getSavedClientId() {
+      try { return localStorage.getItem(DRIVE_CLIENT_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    function showDriveMsg(text, isError) {
+      driveMessage.textContent = text;
+      driveMessage.classList.remove('hidden', 'text-indigo-900', 'text-rose-700', 'border-indigo-100', 'border-rose-200', 'bg-rose-50');
+      if (isError) {
+        driveMessage.classList.add('text-rose-700', 'border-rose-200', 'bg-rose-50');
+      } else {
+        driveMessage.classList.add('text-indigo-900', 'border-indigo-100');
+      }
+    }
+
+    function loadDriveSettingsUI() {
+      clientIdInput.value = getSavedClientId();
+      if (googleAccessToken) {
+        driveStatusBadge.textContent = 'Connected';
+        driveStatusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200';
+      } else {
+        driveStatusBadge.textContent = 'Not connected';
+        driveStatusBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200';
+      }
+      try {
+        const last = localStorage.getItem(DRIVE_SYNC_TIME_KEY);
+        if (last) {
+          driveLastSync.textContent = 'Last Drive backup: ' + new Date(last).toLocaleString();
+          driveLastSync.classList.remove('hidden');
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById('save-client-id-btn').addEventListener('click', () => {
+      const val = clientIdInput.value.trim();
+      try {
+        if (val) {
+          localStorage.setItem(DRIVE_CLIENT_KEY, val);
+          showDriveMsg('Google Client ID saved. Tap "Sign in Google" when running on your hosted link.', false);
+        } else {
+          localStorage.removeItem(DRIVE_CLIENT_KEY);
+          showDriveMsg('Google Client ID cleared.', false);
+        }
+      } catch (e) {
+        showDriveMsg('Could not save Client ID in this browser.', true);
+      }
+      googleTokenClient = null;
+    });
+
+    function requestGoogleToken() {
+      return new Promise((resolve, reject) => {
+        const clientId = clientIdInput.value.trim() || getSavedClientId();
+        if (!clientId) {
+          reject(new Error('Paste your Google OAuth Client ID first (see setup steps in chat), or use Offline Encrypted File Backup below.'));
+          return;
+        }
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          reject(new Error('Google Sign-In library is still loading or blocked in this preview. Host this HTML file on GitHub Pages/Netlify to connect Google Drive.'));
+          return;
+        }
+        try {
+          googleTokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: DRIVE_SCOPE,
+            callback: (resp) => {
+              if (resp && resp.access_token) {
+                googleAccessToken = resp.access_token;
+                loadDriveSettingsUI();
+                resolve(resp.access_token);
+              } else {
+                reject(new Error(resp && resp.error ? 'Google Sign-In error: ' + resp.error : 'Google Sign-In was cancelled.'));
+              }
+            }
+          });
+          googleTokenClient.requestAccessToken({ prompt: googleAccessToken ? '' : 'consent' });
+        } catch (err) {
+          reject(new Error('Could not open Google Sign-In here. Host the file on GitHub Pages or Netlify to use live Google Drive sync.'));
+        }
+      });
+    }
+
+    async function findDriveBackupFile(token) {
+      const url = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name,modifiedTime)&q=name='" + DRIVE_BACKUP_FILENAME + "'";
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error('Could not search Google Drive (' + res.status + ')');
+      const data = await res.json();
+      return data.files && data.files.length > 0 ? data.files[0] : null;
+    }
+
+    document.getElementById('drive-connect-btn').addEventListener('click', async () => {
+      try {
+        await requestGoogleToken();
+        showDriveMsg('Connected to Google Drive! You can now Backup or Restore.', false);
+        showToast('Google Drive connected');
+      } catch (err) {
+        showDriveMsg(err.message, true);
+      }
+    });
+
+    document.getElementById('drive-backup-btn').addEventListener('click', async () => {
+      if (!state || !activePassword) {
+        showDriveMsg('Unlock your vault before backing up.', true);
+        return;
+      }
+      try {
+        const token = googleAccessToken || await requestGoogleToken();
+        showDriveMsg('Encrypting and uploading to Google Drive...', false);
+        const bundle = await encryptPayload(state, activePassword);
+        const existing = await findDriveBackupFile(token);
+
+        const metadata = existing
+          ? { name: DRIVE_BACKUP_FILENAME }
+          : { name: DRIVE_BACKUP_FILENAME, parents: ['appDataFolder'] };
+
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
+
+        const uploadUrl = existing
+          ? 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(existing.id) + '?uploadType=multipart'
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+
+        const res = await fetch(uploadUrl, {
+          method: existing ? 'PATCH' : 'POST',
+          headers: { Authorization: 'Bearer ' + token },
+          body: form
+        });
+
+        if (!res.ok) throw new Error('Drive upload failed (' + res.status + ')');
+        try { localStorage.setItem(DRIVE_SYNC_TIME_KEY, new Date().toISOString()); } catch (e) {}
+        loadDriveSettingsUI();
+        showDriveMsg('Encrypted vault backed up to Google Drive!', false);
+        showToast('Backed up to Google Drive');
+      } catch (err) {
+        showDriveMsg(err.message, true);
+      }
+    });
+
+    document.getElementById('drive-restore-btn').addEventListener('click', async () => {
+      const pw = activePassword || driveRestorePwInput.value;
+      if (!pw) {
+        showDriveMsg('Enter the Master Password above to decrypt your Google Drive backup.', true);
+        return;
+      }
+      try {
+        const token = googleAccessToken || await requestGoogleToken();
+        showDriveMsg('Downloading encrypted backup from Google Drive...', false);
+        const file = await findDriveBackupFile(token);
+        if (!file) {
+          showDriveMsg('No PocketVault backup found in your Google Drive yet.', true);
+          return;
+        }
+        const res = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (!res.ok) throw new Error('Could not download backup (' + res.status + ')');
+        const bundle = await res.json();
+        const restored = await decryptPayload(bundle, pw);
+        state = restored;
+        activePassword = pw;
+        await saveData();
+        closeBackupModal();
+        unlockUI();
+        showToast('Restored vault from Google Drive');
+      } catch (err) {
+        showDriveMsg(err.message || 'Could not decrypt Drive backup. Check your Master Password.', true);
+      }
+    });
+
+    // 14. STEP 4 POLISH: COLOR TAGS, PASSWORD GENERATOR & AUTO-LOCK TIMER
+    document.querySelectorAll('.note-color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        selectedNoteColor = dot.dataset.noteColor;
+        document.querySelectorAll('.note-color-dot').forEach(d => {
+          const active = d.dataset.noteColor === selectedNoteColor;
+          d.classList.toggle('border-2', active);
+          d.classList.toggle('border-indigo-600', active);
+          d.classList.toggle('ring-2', active);
+          d.classList.toggle('ring-indigo-200', active);
+        });
+      });
+    });
+
+    document.querySelectorAll('.color-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeNoteColorFilter = btn.dataset.filterColor;
+        document.querySelectorAll('.color-filter-btn').forEach(b => {
+          const active = b.dataset.filterColor === activeNoteColorFilter;
+          b.classList.toggle('ring-2', active);
+          b.classList.toggle('ring-indigo-500', active);
+          b.classList.toggle('font-semibold', active);
+        });
+        renderNotes();
+      });
+    });
+
+    function generateStrongPassword(length = 16) {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const lower = 'abcdefghijkmnopqrstuvwxyz';
+      const digits = '23456789';
+      const symbols = '!@#$%^&*-_+=';
+      const all = upper + lower + digits + symbols;
+      const bytes = new Uint32Array(length);
+      crypto.getRandomValues(bytes);
+      const chars = [
+        upper[bytes[0] % upper.length],
+        lower[bytes[1] % lower.length],
+        digits[bytes[2] % digits.length],
+        symbols[bytes[3] % symbols.length]
+      ];
+      for (let i = 4; i < length; i++) {
+        chars.push(all[bytes[i] % all.length]);
+      }
+      // Fisher-Yates shuffle
+      const shuffleBytes = new Uint32Array(chars.length);
+      crypto.getRandomValues(shuffleBytes);
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = shuffleBytes[i] % (i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      return chars.join('');
+    }
+
+    const pwSecretInput = document.getElementById('pw-secret');
+    const toggleNewPwVis = document.getElementById('toggle-new-pw-vis');
+
+    document.getElementById('generate-pw-btn').addEventListener('click', () => {
+      pwSecretInput.value = generateStrongPassword(16);
+      pwSecretInput.type = 'text';
+      toggleNewPwVis.checked = true;
+      showToast('Strong 16-char password generated');
+    });
+
+    toggleNewPwVis.addEventListener('change', () => {
+      pwSecretInput.type = toggleNewPwVis.checked ? 'text' : 'password';
+    });
+
+    // Auto-Lock Timer
+    const AUTOLOCK_KEY = 'pocketvault_autolock_min';
+    const autoLockSelect = document.getElementById('autolock-select');
+    let autoLockTimer = null;
+
+    function getAutoLockMinutes() {
+      try {
+        const saved = localStorage.getItem(AUTOLOCK_KEY);
+        return saved !== null ? Number(saved) : 5;
+      } catch (e) {
+        return 5;
+      }
+    }
+
+    function resetAutoLockTimer() {
+      clearTimeout(autoLockTimer);
+      if (!state || !activePassword) return;
+      const mins = getAutoLockMinutes();
+      if (mins > 0) {
+        autoLockTimer = setTimeout(() => {
+          if (state && activePassword) {
+            showLockScreen();
+            showToast('Auto-locked after ' + mins + ' min of inactivity');
+          }
+        }, mins * 60 * 1000);
+      }
+    }
+
+    autoLockSelect.value = String(getAutoLockMinutes());
+    autoLockSelect.addEventListener('change', () => {
+      try { localStorage.setItem(AUTOLOCK_KEY, autoLockSelect.value); } catch (e) {}
+      resetAutoLockTimer();
+      const mins = Number(autoLockSelect.value);
+      showToast(mins > 0 ? 'Auto-lock set to ' + mins + ' min' : 'Auto-lock turned off');
+    });
+
+    ['click', 'keydown', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, resetAutoLockTimer, { passive: true });
+    });
+
+    // Boot to Lock / Setup Screen
+    showLockScreen();
+  </script>
+</body>
+</html>
